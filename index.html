@@ -296,7 +296,7 @@ function render() {
   $("subbar").hidden = state.view !== "ideas";
   $("sort-new").setAttribute("aria-pressed", state.sort === "new");
   $("sort-top").setAttribute("aria-pressed", state.sort === "top");
-  $("me").replaceChildren("as ", h("b", {}, state.me?.name || state.name || "…"), " ", badge(state.me?.role));
+  $("me").replaceChildren(h("span", {}, "as ", h("b", {}, state.me?.name || state.name || "…"), " ", badge(state.me?.role)));
   $("removed").hidden = !state.me?.banned;
 
   const pics = state.view === "pics", people = state.view === "people";
