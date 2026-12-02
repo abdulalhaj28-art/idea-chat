@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Karla:wght@400;500;600;700&display=swap">
 <style>
-/* Layout: one 640px column filling the screen. Header, scrolling chat, composer pinned to the bottom. */
+/* Layout: one 680px column filling the screen. Header with page tabs, scrolling feed, composer pinned to the bottom. */
 :root {
   --bg: #f1ebdf;
   --paper: #faf6ee;
@@ -18,6 +18,7 @@
   --line: #e1d7c5;
   --accent: #8a6a43;
   --mine: #ebe1cf;
+  --danger: #a4442f;
   --font: "Karla", "Segoe UI", system-ui, -apple-system, sans-serif;
   color-scheme: light;
 }
@@ -27,77 +28,108 @@ body {
   background: var(--bg); color: var(--ink); font-family: var(--font);
   font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased;
 }
+button { font: inherit; color: inherit; cursor: pointer; }
 .app {
-  height: 100%; max-width: 640px; margin: 0 auto; display: flex; flex-direction: column;
+  height: 100%; max-width: 680px; margin: 0 auto; display: flex; flex-direction: column;
   padding-inline: 16px;
 }
 
 header {
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  padding: calc(env(safe-area-inset-top, 0px) + 20px) 0 14px; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap;
+  padding: calc(env(safe-area-inset-top, 0px) + 18px) 0 12px; border-bottom: 1px solid var(--line);
 }
 h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
 .spacer { flex: 1; }
 .tabs { display: flex; gap: 2px; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
-.tab { font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); background: none; border: 0; border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+.tab { font-size: 13px; font-weight: 600; color: var(--muted); background: none; border: 0; border-radius: 999px; padding: 4px 12px; }
 .tab[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-.me { font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; cursor: pointer; padding: 0; }
+.me { font-size: 13px; color: var(--muted); background: none; border: 0; padding: 0; }
 .me b { color: var(--ink); font-weight: 600; }
+.subbar { display: flex; gap: 14px; padding-top: 10px; font-size: 13px; }
+.subbar button { background: none; border: 0; padding: 0; color: var(--muted); font-weight: 600; }
+.subbar button[aria-pressed="true"] { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 
 .feed { flex: 1; overflow-y: auto; padding: 16px 0; display: flex; flex-direction: column; gap: 4px; }
 .day { align-self: center; font-size: 12px; color: var(--muted); padding: 10px 0 4px; }
 .msg { padding: 8px 12px; border-radius: 12px; max-width: 88%; align-self: flex-start; background: var(--paper); border: 1px solid var(--line); }
 .msg.mine { align-self: flex-end; background: var(--mine); border-color: transparent; }
 .msg.cont { margin-top: -2px; }
-.who { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: baseline; margin-bottom: 1px; }
+.who { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; margin-bottom: 1px; }
 .who b { color: var(--accent); font-weight: 700; }
+.badge { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--paper); background: var(--accent); border-radius: 4px; padding: 0 5px; }
+.badge.owner { background: var(--ink); }
+.badge.out { background: var(--danger); }
 .text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .acts { display: flex; gap: 10px; align-items: center; margin-top: 4px; }
+.acts:empty { display: none; }
 .like {
-  font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer;
+  font-size: 12px; font-weight: 600; color: var(--muted);
   background: none; border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px;
   display: inline-flex; align-items: center; gap: 5px;
 }
 .like svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
 .like[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 .like[aria-pressed="true"] svg { fill: currentColor; }
-.del { font: inherit; font-size: 12px; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; }
-.del.armed { color: #a4442f; font-weight: 600; }
+.link { font-size: 12px; color: var(--muted); background: none; border: 0; padding: 0; }
+.link:hover { color: var(--ink); }
+.link.armed, .link.danger { color: var(--danger); font-weight: 600; }
 .rank { font-size: 12px; font-weight: 700; color: var(--accent); }
-.top .msg { max-width: 100%; align-self: stretch; }
+.feed.flat .msg { max-width: 100%; align-self: stretch; }
 
-.empty { margin: auto; text-align: center; color: var(--muted); max-width: 32ch; }
+/* Pictures: newest first, two columns */
+.feed.pics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start; }
+@media (max-width: 480px) { .feed.pics { grid-template-columns: minmax(0, 1fr); } }
+.pic { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+.pic img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; cursor: zoom-in; background: var(--mine); }
+.pic .cap { padding: 8px 10px; display: grid; gap: 2px; }
+.feed.pics .empty { grid-column: 1 / -1; }
+
+/* People */
+.person { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.person .name { font-weight: 700; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.person .sub { font-size: 12px; color: var(--muted); }
+.person .ctl { display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+.person.out .name { color: var(--muted); text-decoration: line-through; }
+.note { font-size: 13px; color: var(--muted); margin: 0 0 4px; }
+
+.empty { margin: auto; text-align: center; color: var(--muted); max-width: 34ch; }
 .empty b { display: block; color: var(--ink); margin-bottom: 4px; }
 
 form.composer {
   display: flex; gap: 8px; align-items: flex-end;
   padding: 12px 0 calc(env(safe-area-inset-bottom, 0px) + 16px); border-top: 1px solid var(--line);
 }
-textarea, input {
+textarea, input[type="text"] {
   font: inherit; color: var(--ink); background: var(--paper);
   border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; width: 100%;
 }
 textarea { resize: none; max-height: 140px; min-height: 44px; overflow-y: hidden; }
 textarea::placeholder, input::placeholder { color: var(--muted); }
 textarea:focus, input:focus { outline: none; border-color: var(--accent); }
-.send {
-  font: inherit; font-weight: 700; font-size: 14px; color: var(--paper); background: var(--ink);
-  border: 0; border-radius: 12px; padding: 0 18px; height: 44px; cursor: pointer; flex: none;
+.btn {
+  font-weight: 700; font-size: 14px; color: var(--paper); background: var(--ink);
+  border: 0; border-radius: 12px; padding: 0 18px; height: 44px; flex: none;
 }
-.send:disabled { opacity: 0.4; cursor: default; }
-.status { font-size: 12px; color: var(--muted); text-align: center; min-height: 0; }
+.btn.ghost { color: var(--ink); background: var(--paper); border: 1px solid var(--line); }
+.btn:disabled { opacity: 0.4; cursor: default; }
+.thumb { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; flex: none; border: 1px solid var(--line); }
+.status { font-size: 12px; color: var(--muted); text-align: center; margin: 0; }
 .status:not(:empty) { padding-top: 8px; }
 
-.gate {
+.overlay {
   position: fixed; inset: 0; background: color-mix(in srgb, var(--bg) 92%, transparent);
-  display: grid; place-items: center; padding: 16px;
+  display: grid; place-items: center; padding: 16px; z-index: 10;
 }
-.gate form {
+.card {
   background: var(--paper); border: 1px solid var(--line); border-radius: 16px;
-  padding: 24px; width: min(360px, 100%); display: grid; gap: 12px;
+  padding: 24px; width: min(380px, 100%); display: grid; gap: 12px;
 }
-.gate h2 { margin: 0; font-size: 18px; }
-.gate p { margin: 0; color: var(--muted); font-size: 14px; }
+.card h2 { margin: 0; font-size: 18px; }
+.card p { margin: 0; color: var(--muted); font-size: 14px; }
+.card .row { display: flex; gap: 8px; }
+.card hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
+.lightbox { background: rgba(30, 26, 20, 0.88); cursor: zoom-out; }
+.lightbox img { max-width: 100%; max-height: 90vh; border-radius: 8px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 [hidden] { display: none !important; }
 </style>
@@ -106,36 +138,66 @@ textarea:focus, input:focus { outline: none; border-color: var(--accent); }
 <div class="app">
   <header>
     <h1>Idea Chat</h1>
-    <div class="tabs" role="group" aria-label="View">
-      <button class="tab" type="button" id="tab-chat" aria-pressed="true">Chat</button>
-      <button class="tab" type="button" id="tab-top" aria-pressed="false">Top ideas</button>
-    </div>
+    <nav class="tabs" aria-label="Pages">
+      <button class="tab" type="button" data-view="ideas">Ideas</button>
+      <button class="tab" type="button" data-view="chat">Chat</button>
+      <button class="tab" type="button" data-view="pics">Pictures</button>
+      <button class="tab" type="button" data-view="people" hidden>People</button>
+    </nav>
     <span class="spacer"></span>
-    <button class="me" type="button" id="me" title="Change your name"></button>
+    <button class="me" type="button" id="me" title="Your name and settings"></button>
   </header>
+  <div class="subbar" id="subbar">
+    <button type="button" id="sort-new">Newest</button>
+    <button type="button" id="sort-top">Top ideas</button>
+  </div>
 
-  <div class="feed" id="feed" aria-live="polite"><p class="empty">Loading chat…</p></div>
+  <div class="feed" id="feed" aria-live="polite"><p class="empty">Loading…</p></div>
   <p class="status" id="status" role="status"></p>
 
   <form class="composer" id="composer" autocomplete="off">
-    <textarea id="text" rows="1" maxlength="1000" placeholder="Post a game idea…" aria-label="Message"></textarea>
-    <button class="send" id="send" type="submit">Send</button>
+    <button class="btn ghost" type="button" id="pick" hidden>Choose picture</button>
+    <input type="file" id="file" accept="image/*" hidden>
+    <img class="thumb" id="thumb" alt="" hidden>
+    <textarea id="text" rows="1" maxlength="1000" aria-label="Message"></textarea>
+    <button class="btn" id="send" type="submit">Send</button>
   </form>
 </div>
 
-<div class="gate" id="gate" hidden>
-  <form id="gate-form" autocomplete="off">
-    <h2>What should we call you?</h2>
+<div class="overlay" id="settings" hidden>
+  <form class="card" id="settings-form" autocomplete="off">
+    <h2 id="settings-title">What should we call you?</h2>
     <p>Your friends see this name next to your messages.</p>
-    <input id="gate-name" maxlength="24" placeholder="Your name" aria-label="Your name">
-    <button class="send" type="submit">Join chat</button>
+    <input type="text" id="name" maxlength="24" placeholder="Your name" aria-label="Your name">
+    <div class="row">
+      <button class="btn" type="submit" style="flex:1">Save</button>
+      <button class="btn ghost" type="button" id="settings-close">Close</button>
+    </div>
+    <p class="status" id="settings-msg"></p>
+    <hr>
+    <button class="link" type="button" id="owner-toggle">Have an owner code?</button>
+    <div class="row" id="owner-row" hidden>
+      <input type="text" id="owner-code" placeholder="XXXX-XXXX-XXXX" aria-label="Owner code">
+      <button class="btn ghost" type="button" id="owner-go">Unlock</button>
+    </div>
   </form>
 </div>
+
+<div class="overlay" id="removed" hidden>
+  <div class="card">
+    <h2>You've been removed</h2>
+    <p>An admin removed you from Idea Chat, so you can't read or post here anymore. Ask the owner if you think this was a mistake.</p>
+  </div>
+</div>
+
+<div class="overlay lightbox" id="lightbox" hidden><img id="lightbox-img" alt=""></div>
 
 <script>
 const SUPABASE_URL = "https://bjcmoryhabxerziesiji.supabase.co";
 const SUPABASE_KEY = "sb_publishable_eVQ3zEGbQKZbaOSuwcjn1g_P9wlseiM";
+const PICS_URL = SUPABASE_URL + "/storage/v1/object/public/pics/";
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>';
+const PLACEHOLDER = { ideas: "Post a game idea…", chat: "Say something…", pics: "Add a caption (optional)" };
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -150,7 +212,13 @@ function uuid() {
 let KEY = store.get("chat-key");
 if (!KEY) { KEY = uuid(); store.set("chat-key", KEY); }
 
-const state = { msgs: [], view: "chat", name: store.get("chat-name") || "", loaded: false, armed: null, busy: 0, sig: "" };
+const savedView = store.get("chat-view");
+const state = {
+  view: ["ideas", "chat", "pics"].includes(savedView) ? savedView : "ideas",
+  sort: "new", me: null, name: store.get("chat-name") || "",
+  msgs: [], people: [], loaded: false, sig: "", busy: 0, armed: null, picked: null, joining: false,
+};
+const isStaff = () => state.me && !state.me.banned && (state.me.role === "owner" || state.me.role === "admin");
 
 async function rpc(fn, args) {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
@@ -172,7 +240,7 @@ function h(tag, attrs = {}, ...kids) {
     else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
     else if (v !== false && v != null) el.setAttribute(k, v);
   }
-  for (const kid of kids) if (kid != null) el.append(kid);
+  for (const kid of kids) if (kid != null && kid !== false) el.append(kid);
   return el;
 }
 
@@ -184,48 +252,84 @@ function dayLabel(d) {
   if (d.toDateString() === y.toDateString()) return "Yesterday";
   return dayFmt.format(d);
 }
-
+function ago(iso) {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 90) return "online now";
+  const m = Math.round(s / 60); if (m < 60) return m + "m ago";
+  const hr = Math.round(m / 60); if (hr < 24) return hr + "h ago";
+  return Math.round(hr / 24) + "d ago";
+}
 function status(text) { $("status").textContent = text || ""; }
+function badge(role) { return role === "owner" || role === "admin" ? h("span", { class: "badge " + role }, role) : null; }
 
-function message(m, opts = {}) {
-  const armed = state.armed === m.id;
-  return h("div", { class: "msg" + (m.mine && !opts.top ? " mine" : "") + (opts.cont ? " cont" : "") },
-    opts.cont ? null : h("div", { class: "who" },
-      opts.rank ? h("span", { class: "rank" }, "#" + opts.rank) : null,
-      h("b", {}, m.mine ? "You" : m.author_name),
-      h("span", {}, timeFmt.format(new Date(m.created_at)))),
-    h("p", { class: "text" }, m.body),
-    h("div", { class: "acts" },
-      h("button", {
-        class: "like", type: "button", "aria-pressed": m.liked,
-        "aria-label": (m.liked ? "Unlike" : "Like") + " this idea", onclick: () => like(m),
-      }, h("span", { html: HEART }), String(m.likes)),
-      m.mine ? h("button", {
-        class: "del" + (armed ? " armed" : ""), type: "button",
-        onclick: () => armed ? remove(m.id) : (state.armed = m.id, render()),
-      }, armed ? "Confirm delete" : "Delete") : null));
+// ---------- rendering ----------
+function armedButton(id, label, confirmLabel, action) {
+  const armed = state.armed === id;
+  return h("button", {
+    class: "link" + (armed ? " armed" : ""), type: "button",
+    onclick: () => armed ? (state.armed = null, action()) : (state.armed = id, render()),
+  }, armed ? confirmLabel : label);
+}
+
+function actions(m) {
+  const kids = [];
+  if (state.view === "ideas" || state.view === "pics") {
+    kids.push(h("button", {
+      class: "like", type: "button", "aria-pressed": m.liked,
+      "aria-label": (m.liked ? "Unlike" : "Like"), onclick: () => like(m), disabled: !state.me,
+    }, h("span", { html: HEART }), String(m.likes)));
+  }
+  if (m.can_delete) kids.push(armedButton("del:" + m.id, m.mine ? "Delete" : "Delete (admin)", "Confirm delete", () => remove(m.id)));
+  return h("div", { class: "acts" }, ...kids);
+}
+
+function who(m, rank) {
+  return h("div", { class: "who" },
+    rank ? h("span", { class: "rank" }, "#" + rank) : null,
+    h("b", {}, m.mine ? "You" : m.author_name), badge(m.author_role),
+    h("span", {}, timeFmt.format(new Date(m.created_at))));
 }
 
 function render() {
-  $("tab-chat").setAttribute("aria-pressed", state.view === "chat");
-  $("tab-top").setAttribute("aria-pressed", state.view === "top");
-  const me = $("me"); me.replaceChildren("as ", h("b", {}, state.name || "…"));
-  const feed = $("feed");
-  feed.classList.toggle("top", state.view === "top");
-  const nearBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
+  for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-pressed", t.dataset.view === state.view);
+  document.querySelector('[data-view="people"]').hidden = !isStaff();
+  $("subbar").hidden = state.view !== "ideas";
+  $("sort-new").setAttribute("aria-pressed", state.sort === "new");
+  $("sort-top").setAttribute("aria-pressed", state.sort === "top");
+  $("me").replaceChildren("as ", h("b", {}, state.me?.name || state.name || "…"), " ", badge(state.me?.role));
+  $("removed").hidden = !state.me?.banned;
 
-  if (!state.loaded) return;
+  const pics = state.view === "pics", people = state.view === "people";
+  $("composer").hidden = people;
+  $("pick").hidden = !pics; $("thumb").hidden = !pics || !state.picked;
+  $("text").placeholder = PLACEHOLDER[state.view] || "";
+
+  const feed = $("feed");
+  feed.className = "feed" + (pics ? " pics" : "") + (people || (state.view === "ideas" && state.sort === "top") ? " flat" : "");
+  const nearBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
+  if (!state.loaded) { feed.replaceChildren(h("p", { class: "empty" }, "Loading…")); return; }
+
+  if (people) return renderPeople(feed);
+
   if (!state.msgs.length) {
-    feed.replaceChildren(h("p", { class: "empty" }, h("b", {}, "No ideas yet"), "Type your first game idea below and hit Send."));
+    const words = { ideas: ["No ideas yet", "Type your first game idea below and hit Send."],
+      chat: ["No messages yet", "Say hi below."], pics: ["No pictures yet", "Tap Choose picture to post the first one."] }[state.view];
+    feed.replaceChildren(h("p", { class: "empty" }, h("b", {}, words[0]), words[1]));
     return;
   }
 
-  if (state.view === "top") {
+  if (pics) {
+    feed.replaceChildren(...[...state.msgs].reverse().map((m) => h("div", { class: "pic" },
+      h("img", { src: PICS_URL + m.image_path, alt: m.body || "Picture from " + m.author_name, loading: "lazy", onclick: () => openPic(m) }),
+      h("div", { class: "cap" }, who(m), m.body ? h("p", { class: "text" }, m.body) : null, actions(m)))));
+    return;
+  }
+
+  if (state.view === "ideas" && state.sort === "top") {
     const top = state.msgs.filter((m) => m.likes > 0).sort((a, b) => b.likes - a.likes || new Date(b.created_at) - new Date(a.created_at));
     feed.replaceChildren(...(top.length
-      ? top.map((m, i) => message(m, { top: true, rank: i + 1 }))
-      : [h("p", { class: "empty" }, h("b", {}, "No liked ideas yet"), "Tap the heart on an idea in the chat to vote for it.")]));
-    feed.scrollTop = 0;
+      ? top.map((m, i) => h("div", { class: "msg" }, who(m, i + 1), h("p", { class: "text" }, m.body), actions(m)))
+      : [h("p", { class: "empty" }, h("b", {}, "No liked ideas yet"), "Tap the heart on an idea to vote for it.")]));
     return;
   }
 
@@ -234,30 +338,94 @@ function render() {
   for (const m of state.msgs) {
     const d = new Date(m.created_at);
     if (d.toDateString() !== lastDay) { lastDay = d.toDateString(); nodes.push(h("div", { class: "day" }, dayLabel(d))); prev = null; }
-    const cont = prev && prev.author_name === m.author_name && prev.mine === m.mine && d - new Date(prev.created_at) < 5 * 60 * 1000;
-    nodes.push(message(m, { cont }));
+    const cont = prev && prev.author_id === m.author_id && d - new Date(prev.created_at) < 5 * 60 * 1000;
+    nodes.push(h("div", { class: "msg" + (m.mine ? " mine" : "") + (cont ? " cont" : "") },
+      cont ? null : who(m), h("p", { class: "text" }, m.body), actions(m)));
     prev = m;
   }
   feed.replaceChildren(...nodes);
   if (nearBottom || state.forceBottom) { feed.scrollTop = feed.scrollHeight; state.forceBottom = false; }
 }
 
+function renderPeople(feed) {
+  const myRole = state.me?.role;
+  const rows = state.people.map((p) => {
+    const ctl = [];
+    if (!p.me && p.role !== "owner") {
+      if (myRole === "owner" && !p.banned) {
+        ctl.push(h("button", { class: "link", type: "button", onclick: () => setRole(p, p.role === "admin" ? "member" : "admin") },
+          p.role === "admin" ? "Remove admin" : "Make admin"));
+      }
+      const canBan = myRole === "owner" || (myRole === "admin" && p.role === "member");
+      if (canBan) {
+        ctl.push(p.banned
+          ? h("button", { class: "link", type: "button", onclick: () => setBanned(p, false) }, "Let back in")
+          : armedButton("ban:" + p.id, "Remove", "Confirm remove", () => setBanned(p, true)));
+      }
+    }
+    return h("div", { class: "person" + (p.banned ? " out" : "") },
+      h("div", {},
+        h("div", { class: "name" }, p.name, p.me ? h("span", { class: "sub" }, "(you)") : null, badge(p.role),
+          p.banned ? h("span", { class: "badge out" }, "removed") : null),
+        h("div", { class: "sub" }, `${p.posts} post${p.posts === 1 ? "" : "s"} · ${ago(p.last_seen)}`)),
+      h("div", { class: "ctl" }, ...ctl));
+  });
+  feed.replaceChildren(
+    h("p", { class: "note" }, myRole === "owner"
+      ? "You're the owner. Nobody can remove you, change your role or delete your messages."
+      : "Admins can remove members and delete messages. Only the owner can add or remove admins."),
+    ...rows);
+}
+
+// ---------- data ----------
 async function load() {
   if (state.busy) return;
+  const view = state.view;
   try {
-    const msgs = await rpc("chat_list", { p_key: KEY });
-    const sig = JSON.stringify(msgs.map((m) => [m.id, m.likes, m.liked]));
+    if (view === "people") {
+      if (!isStaff()) { state.view = "ideas"; return load(); }
+      const people = await rpc("app_members", { p_key: KEY });
+      const sig = JSON.stringify(people.map((p) => [p.id, p.name, p.role, p.banned, p.posts, ago(p.last_seen)]));
+      if (view !== state.view) return;
+      state.loaded = true; status("");
+      if (sig === state.sig) return;
+      state.sig = sig; state.people = people; render();
+      return;
+    }
+    const res = await rpc("app_feed", { p_key: KEY, p_channel: view });
+    if (view !== state.view) return;
+    const meChanged = JSON.stringify(res.me) !== JSON.stringify(state.me);
+    state.me = res.me;
+    if (!state.me && state.name && !state.joining) join(state.name);
+    const sig = JSON.stringify(res.messages.map((m) => [m.id, m.likes, m.liked, m.can_delete, m.author_name, m.author_role]));
     const first = !state.loaded;
-    state.loaded = true;
-    status("");
-    if (sig === state.sig && !first) return;
-    state.sig = sig; state.msgs = msgs;
+    state.loaded = true; status("");
+    if (sig === state.sig && !first && !meChanged) return;
+    state.sig = sig; state.msgs = res.messages;
     if (first) state.forceBottom = true;
     render();
   } catch (e) {
     status("Can't reach the chat right now. Retrying…");
-    if (!state.loaded) { state.loaded = true; state.msgs = []; $("feed").replaceChildren(h("p", { class: "empty" }, h("b", {}, "Can't connect"), "Check your internet. The chat retries on its own.")); }
+    if (!state.loaded) { state.loaded = true; render(); }
   }
+}
+
+async function join(name) {
+  state.joining = true;
+  try {
+    state.me = await rpc("app_join", { p_key: KEY, p_name: name });
+    state.name = state.me.name; store.set("chat-name", state.name);
+    return true;
+  } catch (e) {
+    if (e.message === "removed") { state.me = { ...(state.me || {}), banned: true }; render(); }
+    return false;
+  } finally { state.joining = false; }
+}
+
+function switchView(v) {
+  state.view = v; state.sig = ""; state.loaded = false; state.armed = null; state.forceBottom = true;
+  if (v !== "people") store.set("chat-view", v);
+  render(); load();
 }
 
 async function like(m) {
@@ -265,19 +433,74 @@ async function like(m) {
   m.liked = on; m.likes += on ? 1 : -1;
   render();
   state.busy++;
-  try { await rpc("chat_like", { p_message: m.id, p_key: KEY, p_on: on }); }
+  try { await rpc("app_like", { p_key: KEY, p_message: m.id, p_on: on }); }
   catch (e) { status("Your like didn't save. Try again."); }
-  finally { state.busy--; load(); }
+  finally { state.busy--; state.sig = ""; load(); }
 }
 
 async function remove(id) {
-  state.armed = null;
-  try { await rpc("chat_delete", { p_message: id, p_key: KEY }); }
-  catch (e) { status("Couldn't delete that message."); }
+  try {
+    const ok = await rpc("app_delete", { p_key: KEY, p_message: id });
+    if (!ok) status("You can't delete that message.");
+  } catch (e) { status("Couldn't delete that message."); }
   state.sig = ""; load();
 }
 
-// Composer: Enter sends, Shift+Enter adds a new line.
+async function setRole(p, role) {
+  try { await rpc("app_set_role", { p_key: KEY, p_target: p.id, p_role: role }); status(role === "admin" ? `${p.name} is now an admin.` : `${p.name} is no longer an admin.`); }
+  catch (e) { status(e.message); }
+  state.sig = ""; load();
+}
+
+async function setBanned(p, banned) {
+  try { await rpc("app_set_banned", { p_key: KEY, p_target: p.id, p_banned: banned }); status(banned ? `${p.name} was removed.` : `${p.name} can use the chat again.`); }
+  catch (e) { status(e.message); }
+  state.sig = ""; load();
+}
+
+// ---------- pictures ----------
+async function shrink(file) {
+  if (file.type === "image/gif") return { blob: file, ext: "gif", type: "image/gif" };
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.85));
+  return { blob, ext: "jpg", type: "image/jpeg" };
+}
+
+async function upload(picked) {
+  const name = uuid() + "." + picked.ext;
+  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/pics/${name}`, {
+    method: "POST",
+    headers: { apikey: SUPABASE_KEY, "Content-Type": picked.type },
+    body: picked.blob,
+  });
+  if (!r.ok) throw new Error("upload failed");
+  return name;
+}
+
+$("pick").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", async () => {
+  const f = $("file").files[0];
+  $("file").value = "";
+  if (!f) return;
+  if (!f.type.startsWith("image/")) return status("That file isn't a picture.");
+  try {
+    const p = await shrink(f);
+    if (p.blob.size > 5 * 1024 * 1024) return status("That picture is too big. Max 5 MB.");
+    if (state.picked) URL.revokeObjectURL(state.picked.url);
+    state.picked = { ...p, url: URL.createObjectURL(p.blob) };
+    $("thumb").src = state.picked.url;
+    status(""); render(); $("text").focus();
+  } catch (e) { status("Couldn't read that picture. Try a JPG or PNG."); }
+});
+
+function openPic(m) { $("lightbox-img").src = PICS_URL + m.image_path; $("lightbox").hidden = false; }
+$("lightbox").addEventListener("click", () => { $("lightbox").hidden = true; });
+
+// ---------- composer ----------
 const text = $("text");
 function grow() {
   text.style.height = "auto";
@@ -291,38 +514,73 @@ text.addEventListener("keydown", (e) => {
 $("composer").addEventListener("submit", async (e) => {
   e.preventDefault();
   const body = text.value.trim();
-  if (!body) return;
-  if (!state.name) { $("gate").hidden = false; $("gate-name").focus(); return; }
+  const view = state.view;
+  if (view === "pics" && !state.picked) return status("Choose a picture first.");
+  if (view !== "pics" && !body) return;
+  if (!state.me) { openSettings(); return; }
   $("send").disabled = true;
   try {
-    await rpc("chat_post", { p_body: body, p_author: state.name, p_key: KEY });
+    let image = null;
+    if (view === "pics") { status("Uploading picture…"); image = await upload(state.picked); }
+    await rpc("app_post", { p_key: KEY, p_channel: view, p_body: body, p_image: image });
     text.value = ""; grow();
-    state.view = "chat"; state.forceBottom = true; state.sig = "";
+    if (state.picked) { URL.revokeObjectURL(state.picked.url); state.picked = null; }
+    status(""); state.forceBottom = true; state.sig = "";
+    if (view === "ideas") state.sort = "new";
     await load();
   } catch (err) {
-    status(err.message.includes("Slow down") ? "Slow down a little: max 20 messages a minute." : "That didn't send. Try again.");
+    const m = err.message;
+    status(m.includes("Slow down") ? "Slow down a little: max 20 posts a minute."
+      : m === "removed" ? "You've been removed from the chat."
+      : m === "upload failed" ? "The picture didn't upload. Try a smaller one."
+      : "That didn't send. Try again.");
   } finally { $("send").disabled = false; text.focus(); }
 });
 
-// Name gate
-$("gate-form").addEventListener("submit", (e) => {
+// ---------- settings ----------
+function openSettings() {
+  $("name").value = state.me?.name || state.name;
+  $("settings-title").textContent = state.me ? "Settings" : "What should we call you?";
+  $("settings-close").hidden = !state.me;
+  $("settings-msg").textContent = "";
+  $("settings").hidden = false; $("name").focus();
+}
+$("me").addEventListener("click", openSettings);
+$("settings-close").addEventListener("click", () => { $("settings").hidden = true; });
+$("settings-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const n = $("gate-name").value.trim();
+  const n = $("name").value.trim();
   if (!n) return;
   state.name = n; store.set("chat-name", n);
-  $("gate").hidden = true;
-  render(); text.focus();
+  if (await join(n)) { $("settings").hidden = true; state.sig = ""; render(); load(); text.focus(); }
+  else $("settings-msg").textContent = "Couldn't save your name. Try again.";
 });
-$("me").addEventListener("click", () => { $("gate-name").value = state.name; $("gate").hidden = false; $("gate-name").focus(); });
-if (!state.name) $("gate").hidden = false;
+$("owner-toggle").addEventListener("click", () => { $("owner-row").hidden = !$("owner-row").hidden; $("owner-code").focus(); });
+$("owner-go").addEventListener("click", async () => {
+  const code = $("owner-code").value.trim();
+  if (!code) return;
+  if (!state.me) { $("settings-msg").textContent = "Save your name first, then unlock."; return; }
+  $("settings-msg").textContent = "Checking…";
+  try {
+    const ok = await rpc("app_claim_owner", { p_key: KEY, p_code: code });
+    $("settings-msg").textContent = ok ? "You're the owner now. The People page is unlocked." : "That code isn't right.";
+    if (ok) { $("owner-code").value = ""; $("owner-row").hidden = true; state.sig = ""; load(); }
+  } catch (err) { $("settings-msg").textContent = "Couldn't check the code. Try again."; }
+});
 
-$("tab-chat").addEventListener("click", () => { state.view = "chat"; state.forceBottom = true; render(); });
-$("tab-top").addEventListener("click", () => { state.view = "top"; render(); });
-document.addEventListener("click", (e) => { if (state.armed && !e.target.closest(".del")) { state.armed = null; render(); } });
+// ---------- wiring ----------
+for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", () => switchView(t.dataset.view));
+$("sort-new").addEventListener("click", () => { state.sort = "new"; state.forceBottom = true; render(); });
+$("sort-top").addEventListener("click", () => { state.sort = "top"; render(); });
+document.addEventListener("click", (e) => {
+  if (state.armed && !e.target.closest(".link")) { state.armed = null; render(); }
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { $("lightbox").hidden = true; if (state.me) $("settings").hidden = true; } });
 
-// New messages show up within about 3 seconds.
+if (!state.name) openSettings();
 render();
 load();
+// New posts show up within about 3 seconds.
 setInterval(() => { if (!document.hidden) load(); }, 3000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 </script>
