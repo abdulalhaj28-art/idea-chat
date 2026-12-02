@@ -81,6 +81,7 @@ h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
 @media (max-width: 480px) { .feed.pics { grid-template-columns: minmax(0, 1fr); } }
 .pic { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
 .pic img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; cursor: zoom-in; background: var(--mine); }
+.pic video { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; background: #1e1a14; }
 .pic .cap { padding: 8px 10px; display: grid; gap: 2px; }
 .feed.pics .empty { grid-column: 1 / -1; }
 
@@ -141,7 +142,7 @@ textarea:focus, input:focus { outline: none; border-color: var(--accent); }
     <nav class="tabs" aria-label="Pages">
       <button class="tab" type="button" data-view="ideas">Ideas</button>
       <button class="tab" type="button" data-view="chat">Chat</button>
-      <button class="tab" type="button" data-view="pics">Pictures</button>
+      <button class="tab" type="button" data-view="pics">Pics &amp; videos</button>
       <button class="tab" type="button" data-view="people" hidden>People</button>
     </nav>
     <span class="spacer"></span>
@@ -156,9 +157,10 @@ textarea:focus, input:focus { outline: none; border-color: var(--accent); }
   <p class="status" id="status" role="status"></p>
 
   <form class="composer" id="composer" autocomplete="off">
-    <button class="btn ghost" type="button" id="pick" hidden>Choose picture</button>
-    <input type="file" id="file" accept="image/*" hidden>
+    <button class="btn ghost" type="button" id="pick" hidden>Choose file</button>
+    <input type="file" id="file" accept="image/*,video/mp4,video/webm,video/quicktime" hidden>
     <img class="thumb" id="thumb" alt="" hidden>
+    <video class="thumb" id="vthumb" muted playsinline hidden></video>
     <textarea id="text" rows="1" maxlength="20000" aria-label="Message"></textarea>
     <button class="btn" id="send" type="submit">Send</button>
   </form>
@@ -290,6 +292,13 @@ function who(m, rank) {
     h("span", {}, timeFmt.format(new Date(m.created_at))));
 }
 
+// Reuse video players across refreshes so a playing video isn't restarted.
+const videoEls = new Map();
+function videoFor(m) {
+  if (!videoEls.has(m.id)) videoEls.set(m.id, h("video", { src: PICS_URL + m.image_path, controls: "", preload: "metadata", playsinline: "" }));
+  return videoEls.get(m.id);
+}
+
 function render() {
   for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-pressed", t.dataset.view === state.view);
   document.querySelector('[data-view="people"]').hidden = !isStaff();
@@ -301,7 +310,9 @@ function render() {
 
   const pics = state.view === "pics", people = state.view === "people";
   $("composer").hidden = people;
-  $("pick").hidden = !pics; $("thumb").hidden = !pics || !state.picked;
+  $("pick").hidden = !pics;
+  $("thumb").hidden = !pics || !state.picked || state.picked.video;
+  $("vthumb").hidden = !pics || !state.picked || !state.picked.video;
   $("text").placeholder = PLACEHOLDER[state.view] || "";
 
   const feed = $("feed");
@@ -313,14 +324,16 @@ function render() {
 
   if (!state.msgs.length) {
     const words = { ideas: ["No ideas yet", "Type your first game idea below and hit Send."],
-      chat: ["No messages yet", "Say hi below."], pics: ["No pictures yet", "Tap Choose picture to post the first one."] }[state.view];
+      chat: ["No messages yet", "Say hi below."], pics: ["No pictures or videos yet", "Tap Choose file to post the first one."] }[state.view];
     feed.replaceChildren(h("p", { class: "empty" }, h("b", {}, words[0]), words[1]));
     return;
   }
 
   if (pics) {
     feed.replaceChildren(...[...state.msgs].reverse().map((m) => h("div", { class: "pic" },
-      h("img", { src: PICS_URL + m.image_path, alt: m.body || "Picture from " + m.author_name, loading: "lazy", onclick: () => openPic(m) }),
+      isVideo(m.image_path)
+        ? videoFor(m)
+        : h("img", { src: PICS_URL + m.image_path, alt: m.body || "Picture from " + m.author_name, loading: "lazy", onclick: () => openPic(m) }),
       h("div", { class: "cap" }, who(m), m.body ? h("p", { class: "text" }, m.body) : null, actions(m)))));
     return;
   }
@@ -399,7 +412,8 @@ async function load() {
     if (!state.me && state.name && !state.joining) join(state.name);
     const sig = JSON.stringify(res.messages.map((m) => [m.id, m.likes, m.liked, m.can_delete, m.author_name, m.author_role]));
     const first = !state.loaded;
-    state.loaded = true; status("");
+    state.loaded = true;
+    if ($("status").textContent.startsWith("Can't reach")) status("");
     if (sig === state.sig && !first && !meChanged) return;
     state.sig = sig; state.msgs = res.messages;
     if (first) state.forceBottom = true;
@@ -458,7 +472,11 @@ async function setBanned(p, banned) {
   state.sig = ""; load();
 }
 
-// ---------- pictures ----------
+// ---------- pictures & videos ----------
+const VIDEO_TYPES = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+const MAX_VIDEO = 50 * 1024 * 1024;
+const isVideo = (path) => /\.(mp4|webm|mov)$/.test(path || "");
+
 async function shrink(file) {
   if (file.type === "image/gif") return { blob: file, ext: "gif", type: "image/gif" };
   const bmp = await createImageBitmap(file);
@@ -470,15 +488,28 @@ async function shrink(file) {
   return { blob, ext: "jpg", type: "image/jpeg" };
 }
 
-async function upload(picked) {
+// XHR instead of fetch so big videos can show upload progress.
+function upload(picked) {
   const name = uuid() + "." + picked.ext;
-  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/pics/${name}`, {
-    method: "POST",
-    headers: { apikey: SUPABASE_KEY, "Content-Type": picked.type },
-    body: picked.blob,
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${SUPABASE_URL}/storage/v1/object/pics/${name}`);
+    xhr.setRequestHeader("apikey", SUPABASE_KEY);
+    xhr.setRequestHeader("Content-Type", picked.type);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) status(`Uploading ${picked.video ? "video" : "picture"}… ${Math.round((e.loaded / e.total) * 100)}%`);
+    };
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve(name) : reject(new Error("upload failed")));
+    xhr.onerror = () => reject(new Error("upload failed"));
+    xhr.send(picked.blob);
   });
-  if (!r.ok) throw new Error("upload failed");
-  return name;
+}
+
+function setPicked(p) {
+  if (state.picked) URL.revokeObjectURL(state.picked.url);
+  state.picked = p ? { ...p, url: URL.createObjectURL(p.blob) } : null;
+  if (p && p.video) { $("vthumb").src = state.picked.url; } else if (p) { $("thumb").src = state.picked.url; }
+  render();
 }
 
 $("pick").addEventListener("click", () => $("file").click());
@@ -486,14 +517,20 @@ $("file").addEventListener("change", async () => {
   const f = $("file").files[0];
   $("file").value = "";
   if (!f) return;
-  if (!f.type.startsWith("image/")) return status("That file isn't a picture.");
+  if (VIDEO_TYPES[f.type]) {
+    if (f.size > MAX_VIDEO) return status(`That video is ${Math.round(f.size / 1048576)} MB. Max is 50 MB, so try a shorter clip.`);
+    setPicked({ blob: f, ext: VIDEO_TYPES[f.type], type: f.type, video: true });
+    status(`Video ready (${Math.max(1, Math.round(f.size / 1048576))} MB). Add a caption or hit Send.`);
+    $("text").focus();
+    return;
+  }
+  if (f.type.startsWith("video/")) return status("That video type isn't supported. Use MP4, WebM or MOV.");
+  if (!f.type.startsWith("image/")) return status("That file isn't a picture or video.");
   try {
     const p = await shrink(f);
     if (p.blob.size > 5 * 1024 * 1024) return status("That picture is too big. Max 5 MB.");
-    if (state.picked) URL.revokeObjectURL(state.picked.url);
-    state.picked = { ...p, url: URL.createObjectURL(p.blob) };
-    $("thumb").src = state.picked.url;
-    status(""); render(); $("text").focus();
+    setPicked(p);
+    status(""); $("text").focus();
   } catch (e) { status("Couldn't read that picture. Try a JPG or PNG."); }
 });
 
@@ -515,16 +552,16 @@ $("composer").addEventListener("submit", async (e) => {
   e.preventDefault();
   const body = text.value.trim();
   const view = state.view;
-  if (view === "pics" && !state.picked) return status("Choose a picture first.");
+  if (view === "pics" && !state.picked) return status("Choose a picture or video first.");
   if (view !== "pics" && !body) return;
   if (!state.me) { openSettings(); return; }
   $("send").disabled = true;
   try {
     let image = null;
-    if (view === "pics") { status("Uploading picture…"); image = await upload(state.picked); }
+    if (view === "pics") { status(`Uploading ${state.picked.video ? "video" : "picture"}…`); image = await upload(state.picked); }
     await rpc("app_post", { p_key: KEY, p_channel: view, p_body: body, p_image: image });
     text.value = ""; grow();
-    if (state.picked) { URL.revokeObjectURL(state.picked.url); state.picked = null; }
+    if (state.picked) setPicked(null);
     status(""); state.forceBottom = true; state.sig = "";
     if (view === "ideas") state.sort = "new";
     await load();
@@ -532,7 +569,7 @@ $("composer").addEventListener("submit", async (e) => {
     const m = err.message;
     status(m.includes("Slow down") ? "Slow down a little: max 20 posts a minute."
       : m === "removed" ? "You've been removed from the chat."
-      : m === "upload failed" ? "The picture didn't upload. Try a smaller one."
+      : m === "upload failed" ? "The upload didn't finish. Check your connection or try a smaller file."
       : "That didn't send. Try again.");
   } finally { $("send").disabled = false; text.focus(); }
 });
